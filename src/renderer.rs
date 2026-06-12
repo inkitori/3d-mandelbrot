@@ -809,4 +809,109 @@ mod tests {
 
         let _ = device.poll(wgpu::Maintain::Wait);
     }
+
+    /// Renders the curated README hero shots to assets/.
+    /// Run with: cargo test render_readme_shots -- --ignored
+    #[test]
+    #[ignore]
+    fn render_readme_shots() {
+        let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor::default());
+        let adapter = pollster::block_on(
+            instance.request_adapter(&wgpu::RequestAdapterOptions::default()),
+        )
+        .expect("no GPU adapter for test");
+        let (device, queue) = pollster::block_on(
+            adapter.request_device(&wgpu::DeviceDescriptor::default(), None),
+        )
+        .expect("no device");
+        device.on_uncaptured_error(Box::new(|e| panic!("wgpu validation error: {e}")));
+
+        let mut renderer = Renderer::new(&device, wgpu::TextureFormat::Bgra8UnormSrgb);
+        std::fs::create_dir_all("assets").unwrap();
+
+        let (w, h) = (1280u32, 800u32);
+        let samples = 48u32;
+        let rset = RenderSettings {
+            max_steps: 320,
+            ..Default::default()
+        };
+        let presets = crate::fractal::presets();
+
+        // (preset index, output file, camera zoom toward target)
+        let shots = [
+            (0usize, "mandelbulb.png", 1.0f32),
+            (1, "molten_julia.png", 1.0),
+            (5, "negabox_reactor.png", 1.0),
+            (7, "sierpinski_spire.png", 1.0),
+            (8, "kleinian_dreams.png", 1.0),
+        ];
+
+        for (idx, file, zoom) in shots {
+            let preset = &presets[idx];
+            let mut cam = Camera::default();
+            let pos = preset.cam_target + (preset.cam_pos - preset.cam_target) * zoom;
+            cam.look_at(pos, preset.cam_target);
+            cam.fov_deg = preset.fov;
+            let scene = SceneState {
+                cam: &cam,
+                fractal: &preset.fractal,
+                look: &preset.look,
+                light: &preset.light,
+                rset: &rset,
+                voxel_res: 192,
+                voxel_shadows: true,
+                time: 1.0,
+            };
+            let params: Vec<RawParams> = (0..samples)
+                .map(|s| build_params(&scene, w, h, w, h, s, 0))
+                .collect();
+            let rgba = renderer.render_offscreen(&device, &queue, w, h, false, &params);
+            image::RgbaImage::from_raw(w, h, rgba)
+                .unwrap()
+                .save(format!("assets/{file}"))
+                .unwrap();
+        }
+
+        // voxel-mode shot: classic bulb, chunky grid, close enough that the
+        // cubes read but the silhouette still shows
+        let vres = 128u32;
+        renderer.set_voxel_res(&device, vres);
+        let preset = &presets[0];
+        let mut cam = Camera::default();
+        let pos = preset.cam_target + (preset.cam_pos - preset.cam_target) * 0.7;
+        cam.look_at(pos, preset.cam_target);
+        cam.fov_deg = preset.fov;
+        let scene = SceneState {
+            cam: &cam,
+            fractal: &preset.fractal,
+            look: &preset.look,
+            light: &preset.light,
+            rset: &rset,
+            voxel_res: vres,
+            voxel_shadows: true,
+            time: 1.0,
+        };
+        let mut z = 0;
+        while z < vres {
+            let p = build_params(&scene, w, h, w, h, 0, z);
+            queue.write_buffer(&renderer.params_buf, 0, bytemuck::bytes_of(&p));
+            let mut encoder = device.create_command_encoder(&Default::default());
+            if z == 0 {
+                renderer.clear_voxels(&mut encoder);
+            }
+            renderer.bake_slab(&mut encoder, BAKE_SLAB);
+            queue.submit([encoder.finish()]);
+            z += BAKE_SLAB;
+        }
+        let params: Vec<RawParams> = (0..samples)
+            .map(|s| build_params(&scene, w, h, w, h, s, 0))
+            .collect();
+        let rgba = renderer.render_offscreen(&device, &queue, w, h, true, &params);
+        image::RgbaImage::from_raw(w, h, rgba)
+            .unwrap()
+            .save("assets/voxel_mode.png")
+            .unwrap();
+
+        let _ = device.poll(wgpu::Maintain::Wait);
+    }
 }

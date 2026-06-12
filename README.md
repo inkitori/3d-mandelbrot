@@ -4,6 +4,24 @@ A real-time GPU ray-marched 3D fractal explorer written in Rust (wgpu + winit + 
 with a switchable voxel engine, progressive anti-aliasing, camera-path flythrough
 export, and high-resolution screenshot capture.
 
+<p align="center">
+  <img src="assets/mandelbulb.png" alt="Classic power-8 Mandelbulb" width="100%"/>
+</p>
+
+<table>
+  <tr>
+    <td><img src="assets/kleinian_dreams.png" alt="Pseudo-Kleinian caves"/><br/><sub><b>Kleinian Dreams</b> — pseudo-Kleinian caves, fly inside</sub></td>
+    <td><img src="assets/molten_julia.png" alt="Power-8 Julia bulb"/><br/><sub><b>Molten Julia Bulb</b> — power-8 Julia set</sub></td>
+  </tr>
+  <tr>
+    <td><img src="assets/negabox_reactor.png" alt="Negative-scale Mandelbox"/><br/><sub><b>Negabox Reactor</b> — Mandelbox at scale −1.75</sub></td>
+    <td><img src="assets/sierpinski_spire.png" alt="Sierpinski tetrahedron"/><br/><sub><b>Sierpinski Spire</b> — tetrahedral folding at sunset</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="assets/voxel_mode.png" alt="Voxel engine mode"/><br/><sub><b>Voxel engine (V)</b> — the same Mandelbulb baked into a 128³ grid and rendered as glowing cubes</sub></td>
+  </tr>
+</table>
+
 ```
 cargo run --release
 ```
@@ -66,4 +84,5 @@ Paths can be saved/loaded as `camera_path.json`.
 ```
 cargo test                                      # headless shader validation + render smoke test
 cargo test render_preset_previews -- --ignored  # renders every preset to target/previews/
+cargo test render_readme_shots -- --ignored     # re-renders the images in assets/
 ```
